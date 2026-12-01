@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Watermark | Kripto Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="common.js"></script>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+$('app').innerHTML=
+ '<nav class="nav">'+K.nav('watermark.html')+'</nav>'+
+ '<header class="top bx"><h1>Watermark</h1><p class="lead">Beri tanda kepemilikan pada foto. Watermark <b>visible</b> terlihat jelas di atas gambar, sedangkan watermark <b>invisible</b> menyembunyikan pesan di dalam bit piksel dan hanya bisa dibaca kembali dengan alat ini.</p><p class="who">'+K.WHO+'</p></header>'+
+ '<div class="bar"><span class="seg" role="group" aria-label="Mode"><button id="mV" aria-pressed="true">Visible</button><button id="mS" aria-pressed="false">Invisible: sisipkan</button><button id="mR" aria-pressed="false">Invisible: baca</button></span></div>'+
+ '<div class="io"><div class="box bx" id="drop"><div class="head"><span>Foto asli</span><button id="pick">Pilih foto</button></div>'+
+ '<div class="view" id="vIn"><p class="s" id="ph">Pilih atau seret foto ke sini (JPG, PNG, WebP).</p></div><div class="foot" id="info">Belum ada foto</div></div>'+
+ '<div class="box bx out"><div class="head"><span id="lblOut">Hasil</span><span class="btns"><button id="dP">Unduh PNG</button><button id="dJ">Unduh JPG</button></span></div>'+
+ '<div class="view" id="vOut"><canvas id="cOut" width="0" height="0"></canvas></div>'+
+ '<textarea id="res" readonly hidden placeholder="Pesan tersembunyi muncul di sini" aria-label="Pesan terbaca"></textarea><div class="foot" id="st">Pilih foto terlebih dahulu</div></div></div>'+
+ '<section class="key bx"><h2>Pengaturan</h2><div class="opts">'+
+ '<label class="fld" data-m="V">Teks watermark<input class="in w" id="t" value="© Yuda Pratama" spellcheck="false"></label>'+
+ '<label class="fld" data-m="V">Posisi<select class="in w" id="pos"><option value="br">Kanan bawah</option><option value="bl">Kiri bawah</option><option value="tr">Kanan atas</option><option value="tl">Kiri atas</option><option value="c">Tengah</option><option value="tile">Berulang (ubin)</option></select></label>'+
+ '<label class="fld" data-m="V">Ukuran <b id="size_v"></b><input type="range" id="size" min="2" max="30" value="8"></label>'+
+ '<label class="fld" data-m="V">Opasitas <b id="opa_v"></b><input type="range" id="opa" min="5" max="100" value="60"></label>'+
+ '<label class="fld" data-m="V">Rotasi <b id="rot_v"></b><input type="range" id="rot" min="-90" max="90" value="0"></label>'+
+ '<label class="fld" data-m="V">Warna<input class="in w" type="color" id="color" value="#ffffff"></label>'+
+ '<label class="o" data-m="V"><input type="checkbox" class="cb" id="edge" checked> Garis tepi kontras</label>'+
+ '<label class="fld" data-m="S">Pesan rahasia<input class="in w" id="msg" value="Hak cipta Yuda Pratama, NIM 2411009" spellcheck="false"></label>'+
+ '<label class="fld" data-m="SR">Kunci (opsional)<input class="in w" id="key" placeholder="Kosong = urutan piksel biasa" spellcheck="false"></label>'+
+ '<div class="fld" data-m="SR"><span>&nbsp;</span><button id="go">Sisipkan</button></div>'+
+ '</div></section>'+
+ '<section class="notes bx"><div class="note"><h3>Visible</h3><p>Teks digambar di atas foto dengan opasitas, posisi, rotasi, dan warna yang bisa diatur. Mudah dibuat, tetapi bisa dipotong atau dihapus. Hasil boleh diunduh sebagai PNG atau JPG.</p></div>'+
+ '<div class="note"><h3>Invisible (LSB)</h3><p>Pesan diubah ke bit, lalu ditulis ke bit paling akhir (LSB) tiap kanal warna RGB. Perubahannya hanya ±1 dari 255, jadi tidak terlihat mata. Header berisi penanda, panjang, dan CRC32 untuk validasi.</p></div>'+
+ '<div class="note"><h3>Kunci dan batas</h3><p>Dengan kunci, urutan piksel diacak: <code>posisi = (s + i·d) mod N</code>, dengan s dan d dari hash kunci. Hasil harus disimpan sebagai PNG. Kompresi JPG, ubah ukuran, atau tangkapan layar merusak pesan.</p></div></section>'+
+ '<p class="f">Tugas Kriptografi, Universitas Mulia</p>';
+
+var base=document.createElement('canvas'),bctx=base.getContext('2d',{willReadFrequently:true}),cOut=$('cOut'),octx=cOut.getContext('2d',{willReadFrequently:true}),
+    has=false,mode='V',name='foto';
+base.hidden=true;$('vIn').appendChild(base);
+var file=document.createElement('input');file.type='file';file.accept='image/*';
+function st(t){$('st').textContent=t}
+
+function load(f){
+  if(!f||!/^image\//.test(f.type)){st('Berkas harus berupa gambar.');return}
+  var u=URL.createObjectURL(f),im=new Image();
+  im.onload=function(){
+    base.width=im.naturalWidth;base.height=im.naturalHeight;
+    bctx.fillStyle='#fff';bctx.fillRect(0,0,base.width,base.height);
+    bctx.drawImage(im,0,0);URL.revokeObjectURL(u);
+    has=true;name=f.name.replace(/\.[^.]+$/,'');
+    $('ph').hidden=true;base.hidden=false;
+    $('info').textContent=f.name+' · '+base.width+' × '+base.height+' px';
+    reset();
+  };
+  im.onerror=function(){st('Foto tidak bisa dibaca.')};
+  im.src=u;
+}
+function reset(){
+  cOut.width=0;$('res').value='';
+  if(mode==='V')drawV();
+  else st(mode==='S'?'Atur pesan lalu tekan Sisipkan':'Tekan Baca untuk mengambil pesan');
+}
+
+function lum(h){return(.299*parseInt(h.substr(1,2),16)+.587*parseInt(h.substr(3,2),16)+.114*parseInt(h.substr(5,2),16))/255}
+function drawV(){
+  if(!has||mode!=='V')return;
+  var W=base.width,H=base.height,c=octx,t=$('t').value;
+  cOut.width=W;cOut.height=H;c.drawImage(base,0,0);
+  st(t?'Pratinjau watermark visible':'Isi teks watermark');
+  if(!t)return;
+  var px=Math.max(8,W*$('size').value/100),a=$('rot').value*Math.PI/180,pos=$('pos').value,col=$('color').value,edge=lum(col)>.5?'#000':'#fff';
+  c.font='700 '+px+'px "Space Grotesk",system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';
+  c.globalAlpha=$('opa').value/100;c.lineJoin='round';c.lineWidth=px/10;
+  function stamp(x,y){c.save();c.translate(x,y);c.rotate(a);if($('edge').checked){c.strokeStyle=edge;c.strokeText(t,0,0)}c.fillStyle=col;c.fillText(t,0,0);c.restore()}
+  var w=c.measureText(t).width;
+  if(pos==='tile'){
+    var gx=w*1.6,gy=px*3.4;
+    for(var y=0,r=0;y<H+gy;y+=gy,r++)for(var x=-gx+(r%2)*gx/2;x<W+gx;x+=gx)stamp(x,y);
+  }else{
+    var mx=px*.6+w/2,my=px*.9,P={c:[W/2,H/2],br:[W-mx,H-my],bl:[mx,H-my],tr:[W-mx,my],tl:[mx,my]}[pos];
+    stamp(P[0],P[1]);
+  }
+  c.globalAlpha=1;
+}
+
+/* ---- Invisible (LSB) ---- */
+function crc(b){var t=crc.t,c;if(!t){t=crc.t=[];for(var n=0;n<256;n++){c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}}var r=-1;for(var i=0;i<b.length;i++)r=t[(r^b[i])&255]^(r>>>8);return(r^-1)>>>0}
+function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function gcd(a,b){while(b){var t=a%b;a=b;b=t}return a}
+function plan(N,key){
+  if(!key)return{s:0,d:1};
+  var d=hash(key+'#')%(N-1)+1;
+  while(gcd(d,N)!==1)d=d%(N-1)+1;
+  return{s:hash(key)%N,d:d};
+}
+function slot(P,N,i){var p=(P.s+i*P.d)%N;return(p/3|0)*4+p%3}
+
+function embed(){
+  if(!has){st('Pilih foto terlebih dahulu');return}
+  var W=base.width,H=base.height,img=bctx.getImageData(0,0,W,H),D=img.data,N=W*H*3,
+      txt=new TextEncoder().encode($('msg').value),cap=(N>>3)-10;
+  if(!txt.length){st('Pesan tidak boleh kosong');return}
+  if(txt.length>cap){st('Pesan terlalu panjang. Maksimum '+cap+' byte untuk foto ini.');return}
+  var data=new Uint8Array(10+txt.length),v=new DataView(data.buffer);
+  data[0]=75;data[1]=83;v.setUint32(2,txt.length);v.setUint32(6,crc(txt));data.set(txt,10);
+  var P=plan(N,$('key').value),bits=data.length*8,ch=0;
+  for(var i=0;i<bits;i++){
+    var j=slot(P,N,i),b=(data[i>>3]>>(7-(i&7)))&1;
+    if((D[j]&1)!==b)ch++;
+    D[j]=(D[j]&254)|b;
+  }
+  cOut.width=W;cOut.height=H;octx.putImageData(img,0,0);
+  var psnr=ch?(10*Math.log10(65025/(ch/N))).toFixed(1)+' dB':'tak terhingga';
+  st('Tertanam '+txt.length+' byte dari kapasitas '+cap+' byte · '+ch+' bit berubah · PSNR '+psnr+'. Unduh sebagai PNG.');
+}
+function extract(){
+  if(!has){st('Pilih foto terlebih dahulu');return}
+  var W=base.width,H=base.height,D=bctx.getImageData(0,0,W,H).data,N=W*H*3,P=plan(N,$('key').value),res=$('res');
+  function by(i){var v=0;for(var b=0;b<8;b++)v=(v<<1)|(D[slot(P,N,i*8+b)]&1);return v}
+  function fail(){res.value='';st('Watermark tidak ditemukan. Kunci salah, atau foto pernah dikompres atau diubah ukurannya.')}
+  if(N<100||by(0)!==75||by(1)!==83)return fail();
+  var len=((by(2)<<24)|(by(3)<<16)|(by(4)<<8)|by(5))>>>0,sum=((by(6)<<24)|(by(7)<<16)|(by(8)<<8)|by(9))>>>0;
+  if(len>(N>>3)-10)return fail();
+  var d=new Uint8Array(len);for(var i=0;i<len;i++)d[i]=by(10+i);
+  if(crc(d)!==sum)return fail();
+  res.value=new TextDecoder().decode(d);st('Watermark ditemukan ('+len+' byte, CRC cocok).');
+}
+
+/* ---- UI ---- */
+function setMode(m){
+  mode=m;
+  ['V','S','R'].forEach(function(k){$('m'+k).setAttribute('aria-pressed',String(k===m))});
+  [].forEach.call(document.querySelectorAll('[data-m]'),function(e){e.hidden=e.getAttribute('data-m').indexOf(m)<0});
+  $('go').textContent=m==='S'?'Sisipkan':'Baca';
+  $('lblOut').textContent=m==='R'?'Pesan tersembunyi':'Hasil';
+  var r=m==='R';$('vOut').hidden=r;$('res').hidden=!r;$('dP').hidden=r;$('dJ').hidden=m!=='V';
+  reset();
+}
+function dl(type,ext){
+  if(!cOut.width)return;
+  cOut.toBlob(function(b){
+    var a=document.createElement('a');a.href=URL.createObjectURL(b);
+    a.download=name+(mode==='V'?'-watermark.':'-tersembunyi.')+ext;
+    document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+  },type,.92);
+}
+[['size','%'],['opa','%'],['rot','°']].forEach(function(r){
+  function u(){$(r[0]+'_v').textContent=$(r[0]).value+r[1]}u();$(r[0]).addEventListener('input',u);
+});
+['t','pos','size','opa','rot','color','edge'].forEach(function(i){$(i).addEventListener('input',drawV)});
+$('mV').onclick=function(){setMode('V')};$('mS').onclick=function(){setMode('S')};$('mR').onclick=function(){setMode('R')};
+$('go').onclick=function(){mode==='S'?embed():extract()};
+$('dP').onclick=function(){dl('image/png','png')};$('dJ').onclick=function(){dl('image/jpeg','jpg')};
+$('pick').onclick=function(){file.click()};
+file.onchange=function(){load(file.files[0]);file.value=''};
+var dz=$('drop');
+dz.addEventListener('dragover',function(e){e.preventDefault();dz.classList.add('drag')});
+dz.addEventListener('dragleave',function(){dz.classList.remove('drag')});
+dz.addEventListener('drop',function(e){e.preventDefault();dz.classList.remove('drag');load(e.dataTransfer.files[0])});
+setMode('V');
+})();
+</script>
+</body>
+</html>

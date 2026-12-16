@@ -83,7 +83,7 @@ code{display:inline-block;font:600 13px var(--mono);color:var(--ink);background:
 .ex{margin-top:auto;padding-top:12px;border-top:3px solid var(--line);font:600 14px var(--mono)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .pn{display:grid;gap:22px}
-.ph{justify-self:start;margin:0;padding:4px 16px;background:var(--inv-bg);color:var(--inv-fg);font-size:22px}git
+.ph{justify-self:start;margin:0;padding:4px 16px;background:var(--inv-bg);color:var(--inv-fg);font-size:22px}
 .opts{display:grid;gap:16px 22px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-items:end}
 .fld{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14px}
 .in.w,select.in{width:100%}

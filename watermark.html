@@ -21,8 +21,10 @@ $('app').innerHTML=
  '<div class="view" id="vIn"><p class="s" id="ph">Pilih atau seret banyak foto sekaligus (JPG, PNG, WebP).</p></div><div class="list" id="list"></div><div class="foot" id="info">Belum ada foto</div></div>'+
  '<div class="box bx out"><div class="head"><span id="lblOut">Hasil</span><span class="btns"><button id="dP">Unduh PNG</button><button id="dJ">Unduh JPG</button><button id="zP">Semua → ZIP (PNG)</button><button id="zJ">Semua → ZIP (JPG)</button></span></div>'+
  '<div class="view" id="vOut"><canvas id="cOut" width="0" height="0"></canvas></div>'+
- '<textarea id="res" readonly hidden placeholder="Hasil pembacaan tiap foto muncul di sini" aria-label="Hasil pembacaan"></textarea><div class="foot" id="st">Pilih foto terlebih dahulu</div></div></div>'+
+ '<textarea id="res" readonly hidden placeholder="Hasil pembacaan tiap foto muncul di sini" aria-label="Hasil pembacaan"></textarea><div class="logos" id="logos" hidden></div><div class="foot" id="st">Pilih foto terlebih dahulu</div></div></div>'+
  '<section class="key bx"><h2>Pengaturan</h2><div class="opts">'+
+ '<label class="fld" data-m="V">Isi watermark<select class="in w" id="kind"><option value="text">Teks saja</option><option value="logo">Logo saja</option><option value="both">Logo + teks</option></select></label>'+
+ '<div class="fld" data-m="VS"><span>Logo (opsional)</span><span class="btns"><button id="lpick">Pilih logo</button><button id="lclr">Hapus</button></span><small class="s" id="lname">Belum ada logo</small></div>'+
  '<label class="fld" data-m="V">Teks watermark<input class="in w" id="t" value="© Yuda Pratama" spellcheck="false"></label>'+
  '<label class="fld" data-m="V">Posisi<select class="in w" id="pos"><option value="br">Kanan bawah</option><option value="bl">Kiri bawah</option><option value="tr">Kanan atas</option><option value="tl">Kiri atas</option><option value="c">Tengah</option><option value="tile">Berulang (ubin)</option></select></label>'+
  '<label class="fld" data-m="V">Ukuran <b id="size_v"></b><input type="range" id="size" min="2" max="30" value="8"></label>'+
@@ -31,6 +33,7 @@ $('app').innerHTML=
  '<label class="fld" data-m="V">Warna<input class="in w" type="color" id="color" value="#ffffff"></label>'+
  '<label class="o" data-m="V"><input type="checkbox" class="cb" id="edge" checked> Garis tepi kontras</label>'+
  '<label class="fld" data-m="S">Pesan rahasia<input class="in w" id="msg" value="Hak cipta Yuda Pratama, NIM 2411009" spellcheck="false"></label>'+
+ '<label class="fld" data-m="S">Logo tersembunyi<select class="in w" id="lsz"><option value="0">Tanpa logo</option><option value="32">32 × 32 px (±132 byte)</option><option value="48">48 × 48 px (±292 byte)</option><option value="64">64 × 64 px (±516 byte)</option></select></label>'+
  '<label class="fld" data-m="S">Metode<select class="in w" id="meth"><option value="dct">Tahan JPG (DCT), disarankan</option><option value="lsb">LSB (rapuh, hanya PNG)</option></select></label>'+
  '<label class="fld" data-m="SR">Kunci (opsional)<input class="in w" id="key" placeholder="Kosong = urutan biasa" spellcheck="false"></label>'+
  '<label class="fld" data-m="SR">Posisi awal pesan<select class="in w" id="ipos"><option value="tl">Kiri atas</option><option value="c">Tengah</option><option value="br">Kanan bawah</option><option value="custom">Kustom (geser X dan Y)</option><option value="auto" disabled hidden>Otomatis (cari)</option></select></label>'+
@@ -40,13 +43,33 @@ $('app').innerHTML=
  '</div></section>'+
  '<section class="notes bx"><div class="note"><h3>Banyak foto</h3><p>Pilih atau seret beberapa foto sekaligus. Klik nama untuk melihat pratinjau satu foto, lalu gunakan tombol ZIP untuk memproses dan mengunduh semuanya dengan pengaturan yang sama. Saat membaca, semua foto dibaca satu per satu.</p></div>'+
  '<div class="note"><h3>Invisible: DCT dan LSB</h3><p><b>DCT</b> mengubah dua koefisien frekuensi menengah pada blok 8×8 piksel (QIM, langkah 40), diulang 3 kali per bit dan dipilih dengan suara terbanyak, sehingga tahan kompresi JPG. <b>LSB</b> menulis ke bit terakhir RGB: lebih kecil perubahannya tetapi hilang oleh kompresi apa pun. Header berisi penanda, panjang, dan CRC32.</p></div>'+
+ '<div class="note"><h3>Logo</h3><p><b>Visible:</b> logo digambar bersama atau tanpa teks, dengan ukuran, posisi, rotasi, dan opasitas yang sama. <b>Invisible:</b> logo diubah menjadi bitmap hitam-putih kecil (silhouette) lalu disembunyikan bersama pesan, dan muncul kembali di mode baca. Makin besar logonya, makin besar muatan: pilih ukuran sesuai kapasitas foto (±1 byte per 1.500 piksel).</p></div>'+
  '<div class="note"><h3>Batas</h3><p>Pesan bertahan dari kompresi ulang, tetapi tidak dari ubah ukuran, crop, atau tangkapan layar. Email pun bisa mengecilkan foto: kirim sebagai <b>lampiran</b> (bukan disisipkan di badan email), pilih ukuran <b>Asli/Actual</b>, dan di chat pilih <b>Dokumen/File</b>. Bila gagal, ukuran foto yang ditampilkan di hasil baca harus sama dengan ukuran keluaran saat menyisipkan. Saat membaca, posisi awal dan kunci harus sama, atau pilih Otomatis.</p></div></section>'+
  '<p class="f">Tugas Kriptografi, Universitas Mulia</p>';
 
 var base=document.createElement('canvas'),bctx=base.getContext('2d',{willReadFrequently:true}),cOut=$('cOut'),
-    items=[],cur=-1,mode='V',tok=0,DC=40,RP=3,CF=[[2,3],[3,2]],BS=[];
+    logo=null,logoTr=false,items=[],cur=-1,mode='V',tok=0,DC=40,RP=3,CF=[[2,3],[3,2]],BS=[];
 base.hidden=true;$('vIn').appendChild(base);
 for(var u=0;u<8;u++){BS[u]=[];for(var x=0;x<8;x++)BS[u][x]=(u?.5:Math.sqrt(1/8))*Math.cos((2*x+1)*u*Math.PI/16)}
+var lf=document.createElement('input');lf.type='file';lf.accept='image/*';
+function setLogo(f){
+  if(!f)return;
+  var u=URL.createObjectURL(f),im=new Image();
+  im.onload=function(){
+    var k=Math.min(1,1024/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));
+    var x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+    var D=x.getImageData(0,0,c.width,c.height).data;logoTr=false;
+    for(var i=3;i<D.length;i+=4)if(D[i]<250){logoTr=true;break}
+    logo=c;$('lname').textContent=f.name+' · '+im.naturalWidth+' × '+im.naturalHeight+' px';
+    $('kind').value=$('t').value?'both':'logo';if($('lsz').value==='0')$('lsz').value='48';preview();
+  };
+  im.onerror=function(){URL.revokeObjectURL(u);$('lname').textContent='Logo tidak bisa dibaca'};
+  im.src=u;
+}
+$('lpick').onclick=function(){lf.click()};
+lf.onchange=function(){setLogo(lf.files[0]);lf.value=''};
+$('lclr').onclick=function(){logo=null;$('lname').textContent='Belum ada logo';$('kind').value='text';$('lsz').value='0';preview()};
 var file=document.createElement('input');file.type='file';file.accept='image/*';file.multiple=true;
 function st(t){$('st').textContent=t}
 
@@ -99,7 +122,7 @@ function del(i){
   sel(Math.min(i,items.length-1));
 }
 function reset(){
-  cOut.width=0;$('res').value='';
+  cOut.width=0;$('res').value='';$('logos').innerHTML='';
   if(mode==='V')preview();
   else st(mode==='S'?'Atur pesan lalu tekan Sisipkan':'Tekan Baca untuk membaca semua foto');
 }
@@ -107,26 +130,31 @@ function reset(){
 /* ---- visible ---- */
 function lum(h){return(.299*parseInt(h.substr(1,2),16)+.587*parseInt(h.substr(3,2),16)+.114*parseInt(h.substr(5,2),16))/255}
 function drawV(src,dst){
-  var W=src.width,H=src.height,c=dst.getContext('2d'),t=$('t').value;
+  var W=src.width,H=src.height,c=dst.getContext('2d'),kind=$('kind').value,L=logo&&kind!=='text'?logo:null,t=kind!=='logo'?$('t').value:'';
   dst.width=W;dst.height=H;c.drawImage(src,0,0);
-  if(!t)return;
+  if(!L&&!t)return;
   var px=Math.max(8,W*$('size').value/100),a=$('rot').value*Math.PI/180,pos=$('pos').value,col=$('color').value,edge=lum(col)>.5?'#000':'#fff';
   c.font='700 '+px+'px "Space Grotesk",system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';
   c.globalAlpha=$('opa').value/100;c.lineJoin='round';c.lineWidth=px/10;
-  function stamp(x,y){c.save();c.translate(x,y);c.rotate(a);if($('edge').checked){c.strokeStyle=edge;c.strokeText(t,0,0)}c.fillStyle=col;c.fillText(t,0,0);c.restore()}
-  var w=c.measureText(t).width;
+  var lh=px*1.5,lw=L?lh*L.width/L.height:0,tw=t?c.measureText(t).width:0,gap=L&&t?px*.4:0,w=lw+gap+tw,h=Math.max(L?lh:0,t?px:0);
+  function stamp(x,y){
+    c.save();c.translate(x,y);c.rotate(a);var x0=-w/2;
+    if(L)c.drawImage(L,x0,-lh/2,lw,lh);
+    if(t){var cx=x0+lw+gap+tw/2;if($('edge').checked){c.strokeStyle=edge;c.strokeText(t,cx,0)}c.fillStyle=col;c.fillText(t,cx,0)}
+    c.restore();
+  }
   if(pos==='tile'){
-    var gx=w*1.6,gy=px*3.4;
+    var gx=w*1.6,gy=Math.max(px*3.4,h*2.2);
     for(var y=0,r=0;y<H+gy;y+=gy,r++)for(var x=-gx+(r%2)*gx/2;x<W+gx;x+=gx)stamp(x,y);
   }else{
-    var mx=px*.6+w/2,my=px*.9,P={c:[W/2,H/2],br:[W-mx,H-my],bl:[mx,H-my],tr:[W-mx,my],tl:[mx,my]}[pos];
+    var mx=px*.6+w/2,my=px*.5+h/2,P={c:[W/2,H/2],br:[W-mx,H-my],bl:[mx,H-my],tr:[W-mx,my],tl:[mx,my]}[pos];
     stamp(P[0],P[1]);
   }
   c.globalAlpha=1;
 }
 function preview(){
   if(cur<0||mode!=='V')return;
-  drawV(base,cOut);st($('t').value?'Pratinjau watermark visible':'Isi teks watermark');
+  drawV(base,cOut);st(($('kind').value!=='logo'&&$('t').value)||(logo&&$('kind').value!=='text')?'Pratinjau watermark visible':'Isi teks atau pilih logo');
 }
 
 /* ---- invisible: utilitas ---- */
@@ -150,6 +178,32 @@ function coef(Y,W,bx,by,k){
   for(var i=0;i<8;i++){var row=(by*8+i)*W+bx*8,bi=BS[u][i];for(var j=0;j<8;j++)s+=Y[row+j]*bi*BS[v][j]}
   return s;
 }
+function rasterLogo(n){
+  var c=document.createElement('canvas');c.width=c.height=n;var x=c.getContext('2d',{willReadFrequently:true}),
+      k=Math.min(n/logo.width,n/logo.height),w=logo.width*k,h=logo.height*k;
+  x.drawImage(logo,(n-w)/2,(n-h)/2,w,h);return x.getImageData(0,0,n,n).data;
+}
+function packLogo(D,n){
+  var o=new Uint8Array(4+Math.ceil(n*n/8));o[1]=76;o[2]=n;o[3]=n;
+  for(var i=0;i<n*n;i++){
+    var a=D[i*4+3],l=.299*D[i*4]+.587*D[i*4+1]+.114*D[i*4+2];
+    if(a>=128&&(logoTr||l<128))o[4+(i>>3)]|=1<<(7-(i&7));
+  }
+  return o;
+}
+function payload(){
+  var t=new TextEncoder().encode($('msg').value),n=+$('lsz').value;
+  if(!logo||!n)return t;
+  var l=packLogo(rasterLogo(n),n),o=new Uint8Array(l.length+t.length);o.set(l);o.set(t,l.length);return o;
+}
+function unpack(b){
+  var dec=function(x){return new TextDecoder().decode(x)};
+  if(b.length>=4&&b[0]===0&&b[1]===76){
+    var n=b[2],m=b[3],k=4+Math.ceil(n*m/8);
+    if(n&&m&&b.length>=k)return{logo:{w:n,h:m,bits:b.slice(4,k)},t:dec(b.slice(k))};
+  }
+  return{t:dec(b)};
+}
 function pack(txt){
   var d=new Uint8Array(10+txt.length),v=new DataView(d.buffer);
   d[0]=75;d[1]=83;v.setUint32(2,txt.length);v.setUint32(6,crc(txt));d.set(txt,10);return d;
@@ -158,10 +212,10 @@ function pack(txt){
 /* ---- invisible: sisipkan ---- */
 function embed(src,dst){
   var W=src.width,H=src.height,img=src.getContext('2d').getImageData(0,0,W,H),D=img.data,orig=new Uint8ClampedArray(D),
-      txt=new TextEncoder().encode($('msg').value),key=$('key').value,dct=$('meth').value==='dct',
+      txt=payload(),key=$('key').value,dct=$('meth').value==='dct',
       bw=W>>3,bh=H>>3,nb=bw*bh,N=W*H*3,cap=dct?((nb/RP|0)>>3)-10:(N>>3)-10;
-  if(!txt.length)return{ok:false,msg:'Pesan tidak boleh kosong'};
-  if(cap<txt.length)return{ok:false,msg:'Pesan terlalu panjang. Maksimum '+Math.max(cap,0)+' byte untuk foto ini.'};
+  if(!txt.length)return{ok:false,msg:'Isi pesan atau pilih logo tersembunyi'};
+  if(cap<txt.length)return{ok:false,msg:'Muatan '+txt.length+' byte terlalu besar. Maksimum '+Math.max(cap,0)+' byte untuk foto ini; pakai logo lebih kecil atau pesan lebih pendek.'};
   var data=pack(txt),bits=data.length*8,at,i,b;
   if(dct){
     var s0=startD(bw,bh),P=plan(nb,key,s0),Y=lumaY(D,W,H);at=bxy(s0,bw);
@@ -183,7 +237,7 @@ function embed(src,dst){
   dst.width=W;dst.height=H;dst.getContext('2d').putImageData(img,0,0);
   var se=0;for(var p=0;p<D.length;p+=4)for(var z=0;z<3;z++){var e=D[p+z]-orig[p+z];se+=e*e}
   var ps=se?(10*Math.log10(65025*W*H*3/se)).toFixed(1)+' dB':'tak terhingga';
-  return{ok:true,msg:'Pesan '+txt.length+' byte ('+(dct?'DCT':'LSB')+') mulai di piksel '+at+' · ukuran keluaran '+W+' × '+H+' px · kapasitas '+cap+' byte · PSNR '+ps+(dct?'. Aman dikirim sebagai JPG atau PNG.':'. Simpan sebagai PNG saja.')};
+  return{ok:true,msg:'Muatan '+txt.length+' byte ('+(dct?'DCT':'LSB')+') mulai di piksel '+at+' · ukuran keluaran '+W+' × '+H+' px · kapasitas '+cap+' byte · PSNR '+ps+(dct?'. Aman dikirim sebagai JPG atau PNG.':'. Simpan sebagai PNG saja.')};
 }
 
 /* ---- invisible: baca ---- */
@@ -216,27 +270,33 @@ function readImg(src){
       bw=W>>3,bh=H>>3,nb=bw*bh,N=W*H*3,dec=function(b){return new TextDecoder().decode(b)};
   if(nb>=300){
     r=search(nb,key,startD(bw,bh),mkD(softD(D,W,H,bw,bh),nb),((nb/RP|0)>>3)-10,1);
-    if(r)return{t:dec(r[1]),m:'DCT',at:bxy(r[0],bw)};
+    if(r)return Object.assign({m:'DCT',at:bxy(r[0],bw)},unpack(r[1]));
   }
   if(N>=100){
     r=search(N,key,startL(W,H),mkL(D,N),(N>>3)-10,3);
-    if(r)return{t:dec(r[1]),m:'LSB',at:xy(r[0],W)};
+    if(r)return Object.assign({m:'LSB',at:xy(r[0],W)},unpack(r[1]));
   }
   return null;
 }
 async function readAll(){
   if(!items.length){st('Pilih foto terlebih dahulu');return}
-  var out=[],ok=0;
+  var out=[],ok=0,lg=[];$('logos').innerHTML='';
   for(var i=0;i<items.length;i++){
     st('Membaca '+(i+1)+' dari '+items.length+'…');
     await new Promise(function(r){setTimeout(r,0)});
     try{
       var sc=await decode(items[i].file),r=readImg(sc);
-      if(r){ok++;out.push('✓ '+items[i].file.name+' ['+r.m+' di '+r.at+']\n   '+r.t)}
+      if(r){ok++;out.push('✓ '+items[i].file.name+' ['+r.m+' di '+r.at+']\n   '+(r.t||(r.logo?'(hanya logo)':'(kosong)'))+(r.logo?'\n   + logo '+r.logo.w+' × '+r.logo.h+' px (lihat di bawah)':''));if(r.logo)lg.push([items[i].file.name,r.logo])}
       else out.push('✗ '+items[i].file.name+': watermark tidak ditemukan (ukuran foto ini '+sc.width+' × '+sc.height+' px, '+Math.round(items[i].file.size/1024)+' KB)')
     }catch(e){out.push('✗ '+items[i].file.name+': '+e.message)}
   }
   $('res').value=out.join('\n');
+  lg.forEach(function(g){
+    var f=document.createElement('figure'),c=document.createElement('canvas'),L=g[1],x=c.getContext('2d'),im=x.createImageData(L.w,L.h);
+    c.width=L.w;c.height=L.h;
+    for(var i=0;i<L.w*L.h;i++){var v=(L.bits[i>>3]>>(7-(i&7)))&1?0:255;im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v;im.data[i*4+3]=255}
+    x.putImageData(im,0,0);f.appendChild(c);f.appendChild(document.createTextNode(g[0]));$('logos').appendChild(f);
+  });
   st(ok+' dari '+items.length+' foto berisi watermark. Jika gagal: periksa posisi dan kunci, atau pilih Otomatis; foto yang diubah ukurannya tidak bisa dibaca.');
 }
 
@@ -286,7 +346,7 @@ async function zipAll(type,ext){
 /* ---- UI ---- */
 function vis(){
   var r=mode==='R',m=items.length>1;
-  $('vOut').hidden=r;$('res').hidden=!r;
+  $('vOut').hidden=r;$('res').hidden=!r;$('logos').hidden=!r;
   $('dP').hidden=r;$('dJ').hidden=mode!=='V';$('zP').hidden=r||!m;$('zJ').hidden=mode!=='V'||!m;
   $('clr').hidden=!items.length;
 }
@@ -303,7 +363,7 @@ function setMode(m){
 [['size','%'],['opa','%'],['rot','°'],['ix','%'],['iy','%']].forEach(function(r){
   function u(){$(r[0]+'_v').textContent=$(r[0]).value+r[1]}u();$(r[0]).addEventListener('input',u);
 });
-['t','pos','size','opa','rot','color','edge'].forEach(function(i){$(i).addEventListener('input',preview)});
+['t','kind','pos','size','opa','rot','color','edge'].forEach(function(i){$(i).addEventListener('input',preview)});
 var PR={tl:[0,0],c:[50,50],br:[100,100]};
 $('ipos').onchange=function(){var p=PR[this.value];if(p){$('ix').value=p[0];$('iy').value=p[1];$('ix').dispatchEvent(new Event('input'));$('iy').dispatchEvent(new Event('input'))}};
 ['ix','iy'].forEach(function(i){$(i).addEventListener('input',function(e){if(e.isTrusted)$('ipos').value='custom'})});

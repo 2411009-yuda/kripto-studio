@@ -1,5 +1,5 @@
 (function(){
-var PAGES=[['index.html','Home'],['transposisi.html','Transposisi'],['rot13.html','ROT13'],['caesar.html','Caesar'],['atbash.html','Atbash'],['vigenere.html','Vigenère'],['watermark.html','Watermark']];
+var PAGES=[['index.html','Home'],['transposisi.html','Transposisi'],['rot13.html','ROT13'],['caesar.html','Caesar'],['atbash.html','Atbash'],['vigenere.html','Vigenère'],['watermark.html','Watermark'],['steganografi.html','Steganografi']];
 var WHO='Yuda Pratama, NIM 2411009, Kriptografi IFB5J, Universitas Mulia';
 var $=function(i){return document.getElementById(i)};
 function nav(cur){return PAGES.map(function(p){return '<a href="'+p[0]+'"'+(p[0]===cur?' aria-current="page"':'')+'>'+p[1]+'</a>'}).join('')}

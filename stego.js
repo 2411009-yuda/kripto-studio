@@ -4,7 +4,7 @@
 var $=function(i){return document.getElementById(i)};
 var DC=40,RP=3,CF=[[2,3],[3,2]],BS=[];
 for(var u=0;u<8;u++){BS[u]=[];for(var x=0;x<8;x++)BS[u][x]=(u?.5:Math.sqrt(1/8))*Math.cos((2*x+1)*u*Math.PI/16)}
-var CT=['rot13','caesar','atbash','vigenere'],LB={rot13:'ROT13',caesar:'Caesar',atbash:'Atbash',vigenere:'Vigenère'};
+var CT=['rot13','caesar','atbash','vigenere','transposisi'],LB={rot13:'ROT13',caesar:'Caesar',atbash:'Atbash',vigenere:'Vigenère',transposisi:'Transposisi'};
 
 /* ---- berkas ---- */
 function decode(f){

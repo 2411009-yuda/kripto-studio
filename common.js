@@ -71,9 +71,27 @@ function mount(c){
   };
   sample();
 }
-/* sandi klasik bersama: type = rot13|caesar|atbash|vigenere; huruf besar/kecil dipertahankan, selain A-Z tidak berubah.
+/* sandi klasik bersama: type = rot13|caesar|atbash|vigenere|transposisi; huruf besar/kecil dipertahankan, selain A-Z tidak berubah.
    Mengembalikan null bila kunci wajib tidak valid. */
+/* transposisi vertikal: kunci permutasi 1..n ("3 1 4 2 5" atau "31425"); semua karakter ikut diacak. null bila kunci tidak valid */
+function trans(t,keyStr,dec){
+  var raw=String(keyStr||'').trim().replace(/[\s,;-]+$/,''),a=raw?(/[\s,;-]/.test(raw)?raw.split(/[\s,;-]+/):raw.split('')):[],
+      w=a.length,key=a.map(Number),ch=Array.from(t),n=ch.length,i,r,out='';
+  if(!(w>0&&key.every(function(x){return x>=1&&x<=w&&x%1===0})&&new Set(key).size===w))return null;
+  var order=[];key.forEach(function(k,col){order[k-1]=col});
+  var h=Math.ceil(n/w),g=[];for(r=0;r<h;r++)g.push([]);
+  if(!dec){
+    for(i=0;i<n;i++)g[Math.floor(i/w)][i%w]=ch[i];
+    order.forEach(function(col){for(var q=0;q<h;q++)if(g[q][col]!==undefined)out+=g[q][col]});
+  }else{
+    var p=0;
+    order.forEach(function(col){var len=Math.floor(n/w)+(col<n%w?1:0);for(var q=0;q<len;q++)g[q][col]=ch[p++]});
+    for(r=0;r<h;r++)for(var c=0;c<w;c++)if(g[r][c]!==undefined)out+=g[r][c];
+  }
+  return out;
+}
 function cipher(type,t,key,dec){
+  if(type==='transposisi')return trans(t,key,dec);
   if(type==='rot13')return letters(t,true,function(p){return m(p+13)});
   if(type==='atbash')return letters(t,true,function(p){return 25-p});
   if(type==='caesar'){var k=parseInt(key,10);if(isNaN(k))return null;return letters(t,true,function(p){return m(dec?p-k:p+k)})}

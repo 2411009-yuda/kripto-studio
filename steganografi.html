@@ -16,7 +16,7 @@
 var $=function(i){return document.getElementById(i)};
 $('app').innerHTML=
  '<nav class="nav">'+K.nav('steganografi.html')+'</nav>'+
- '<header class="top bx"><h1>Steganografi</h1><p class="lead">Double enkripsi: pesan dienkripsi lebih dulu dengan sandi klasik (ROT13, Caesar, Atbash, atau Vigenère), lalu <i>ciphertext</i>-nya disembunyikan di dalam foto. Orang yang melihat foto tidak tahu ada pesan, dan yang menemukannya masih harus memecahkan sandi.</p><p class="who">'+K.WHO+'</p></header>'+
+ '<header class="top bx"><h1>Steganografi</h1><p class="lead">Double enkripsi: pesan dienkripsi lebih dulu dengan sandi klasik (ROT13, Caesar, Atbash, Vigenère, atau Transposisi), lalu <i>ciphertext</i>-nya disembunyikan di dalam foto. Orang yang melihat foto tidak tahu ada pesan, dan yang menemukannya masih harus memecahkan sandi.</p><p class="who">'+K.WHO+'</p></header>'+
  '<div class="bar"><span class="seg" role="group" aria-label="Mode"><button id="mS" aria-pressed="true">Sisipkan</button><button id="mR" aria-pressed="false">Baca</button></span></div>'+
  '<div class="io"><div class="box bx" id="drop"><div class="head"><span>Foto pembawa</span><span class="btns"><button id="pick">Pilih foto</button><button id="clr">Kosongkan</button></span></div>'+
  '<div class="view" id="vIn"><p class="s" id="ph">Pilih atau seret banyak foto sekaligus (JPG, PNG, WebP).</p></div><div class="list" id="list"></div><div class="foot" id="info">Belum ada foto</div></div>'+
@@ -25,13 +25,13 @@ $('app').innerHTML=
  '<textarea id="res" readonly hidden placeholder="Hasil pembacaan tiap foto muncul di sini" aria-label="Hasil pembacaan"></textarea><div class="foot" id="st">Pilih foto terlebih dahulu</div></div></div>'+
  '<section class="key bx"><h2>Pengaturan</h2><div class="opts">'+
  '<label class="fld" data-m="S">Pesan rahasia (plaintext)<input class="in w" id="msg" value="Halo Dunia Kriptografi" spellcheck="false"></label>'+
- '<label class="fld" data-m="S">Sandi klasik (lapisan 1)<select class="in w" id="cph"><option value="rot13">ROT13</option><option value="caesar" selected>Caesar</option><option value="atbash">Atbash</option><option value="vigenere">Vigenère</option></select></label>'+
- '<label class="fld" data-m="SR" id="ckeyf">Kunci sandi (Caesar: angka, Vigenère: kata)<input class="in w" id="ckey" value="3" placeholder="mis. 3 atau SUKSES" spellcheck="false"></label>'+
+ '<label class="fld" data-m="S">Sandi klasik (lapisan 1)<select class="in w" id="cph"><option value="rot13">ROT13</option><option value="caesar" selected>Caesar</option><option value="atbash">Atbash</option><option value="vigenere">Vigenère</option><option value="transposisi">Transposisi</option></select></label>'+
+ '<label class="fld" data-m="SR" id="ckeyf">Kunci sandi (Caesar: angka, Vigenère: kata, Transposisi: urutan kolom)<input class="in w" id="ckey" value="3" placeholder="mis. 3, SUKSES, atau 3 1 4 2 5" spellcheck="false"></label>'+
  '<label class="fld" data-m="S">Metode steganografi (lapisan 2)<select class="in w" id="meth"><option value="dct">Tahan JPG (DCT), disarankan</option><option value="lsb">LSB (rapuh, hanya PNG)</option></select></label>'+
  S.posHTML()+
  '<div class="fld" data-m="SR"><span>&nbsp;</span><button id="go">Enkripsi dan sembunyikan</button></div>'+
  '</div></section>'+
- '<section class="notes bx"><div class="note"><h3>Dua lapisan</h3><p><b>Lapisan 1:</b> plaintext menjadi ciphertext dengan sandi klasik. <b>Lapisan 2:</b> ciphertext ditulis ke piksel foto. Jenis sandi ikut tersimpan di foto, jadi saat membaca cukup mengisi kunci sandi. Hanya huruf A-Z yang berubah; angka dan tanda baca tetap.</p></div>'+
+ '<section class="notes bx"><div class="note"><h3>Dua lapisan</h3><p><b>Lapisan 1:</b> plaintext menjadi ciphertext dengan sandi klasik. <b>Lapisan 2:</b> ciphertext ditulis ke piksel foto. Jenis sandi ikut tersimpan di foto, jadi saat membaca cukup mengisi kunci sandi. ROT13, Caesar, Atbash, dan Vigenère hanya mengubah huruf A-Z (angka dan tanda baca tetap), sedangkan Transposisi mengacak urutan semua karakter, termasuk spasi dan angka.</p></div>'+
  '<div class="note"><h3>DCT dan LSB</h3><p><b>DCT</b> mengubah koefisien frekuensi menengah blok 8×8 piksel dan diulang 3 kali per bit, sehingga tahan kompresi JPG. <b>LSB</b> menulis ke bit terakhir RGB: perubahannya lebih kecil tetapi hilang oleh kompresi apa pun. Header berisi penanda, panjang, dan CRC32 atas ciphertext.</p></div>'+
  '<div class="note"><h3>Kunci dan batas</h3><p>Ada dua kunci terpisah: kunci sandi (membuka lapisan 1) dan kunci acak piksel (menyebar posisi penyimpanan). Kunci sandi yang salah menghasilkan teks acak, bukan pesan error. Pesan tidak bertahan dari ubah ukuran, crop, atau tangkapan layar; kirim sebagai lampiran/Dokumen dengan ukuran asli.</p></div></section>'+
  '<p class="f">Tugas Kriptografi, Universitas Mulia</p>';
@@ -47,15 +47,14 @@ function reset(){
   st(mode==='S'?'Atur pesan dan sandi lalu tekan Enkripsi dan sembunyikan':'Isi kunci sandi lalu tekan Baca');
 }
 function chk(){
-  var ty=$('cph').value,k=$('ckey').value;
+  var ty=$('cph').value,k=$('ckey').value,E={caesar:'Sandi Caesar membutuhkan kunci berupa angka.',vigenere:'Sandi Vigenère membutuhkan kata kunci berisi huruf A-Z.',transposisi:'Kunci Transposisi harus permutasi angka 1 sampai n tanpa pengulangan, misalnya 3 1 4 2.'};
   if(!$('msg').value.trim())return'Isi pesan rahasia terlebih dahulu.';
-  if(ty==='caesar'&&isNaN(parseInt(k,10)))return'Sandi Caesar membutuhkan kunci berupa angka.';
-  if(ty==='vigenere'&&!/[a-z]/i.test(k))return'Sandi Vigenère membutuhkan kata kunci berisi huruf A-Z.';
+  if(E[ty]&&K.cipher(ty,'a',k,false)===null)return E[ty];
   return'';
 }
 function cipherText(){return K.cipher($('cph').value,$('msg').value,$('ckey').value,false)}
 function pay(){return S.payload(cipherText(),S.CT.indexOf($('cph').value),null)}
-function label(){var t=$('cph').value;return S.LB[t]+(t==='caesar'?' (k='+parseInt($('ckey').value,10)+')':t==='vigenere'?' (kunci '+$('ckey').value.toUpperCase()+')':'')}
+function label(){var t=$('cph').value;return S.LB[t]+(t==='caesar'?' (k='+parseInt($('ckey').value,10)+')':t==='vigenere'?' (kunci '+$('ckey').value.toUpperCase()+')':t==='transposisi'?' (kunci '+$('ckey').value.trim()+')':'')}
 
 /* ---- baca ---- */
 function show(r){
@@ -110,7 +109,7 @@ function vis(){
   $('vOut').hidden=r;$('res').hidden=!r;$('flow').hidden=r||!$('flow').textContent;
   $('dP').hidden=r;$('zP').hidden=r||items.length<2;$('clr').hidden=!items.length;
 }
-function cvis(){$('ckeyf').hidden=mode==='S'&&!/caesar|vigenere/.test($('cph').value)}
+function cvis(){$('ckeyf').hidden=mode==='S'&&!/caesar|vigenere|transposisi/.test($('cph').value)}
 function setMode(m){
   mode=m;
   ['S','R'].forEach(function(k){$('m'+k).setAttribute('aria-pressed',String(k===m))});
@@ -121,10 +120,12 @@ function setMode(m){
   vis();reset();
 }
 S.bindPos();
+var kv={caesar:'3',vigenere:'SUKSES',transposisi:'3 1 4 2 5'},prev='caesar';
 $('cph').onchange=function(){
-  cvis();var t=this.value,k=$('ckey');
-  if(t==='caesar'&&isNaN(parseInt(k.value,10)))k.value='3';
-  if(t==='vigenere'&&!/[a-z]/i.test(k.value))k.value='SUKSES';
+  var t=this.value,k=$('ckey');
+  if(kv[prev]!==undefined)kv[prev]=k.value;
+  if(kv[t]!==undefined)k.value=kv[t];
+  prev=t;cvis();
 };
 $('mS').onclick=function(){setMode('S')};$('mR').onclick=function(){setMode('R')};
 $('go').onclick=function(){

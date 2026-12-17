@@ -71,5 +71,17 @@ function mount(c){
   };
   sample();
 }
-window.K={nav:nav,mount:mount,letters:letters,steps:steps,m:m,WHO:WHO};
+/* sandi klasik bersama: type = rot13|caesar|atbash|vigenere; huruf besar/kecil dipertahankan, selain A-Z tidak berubah.
+   Mengembalikan null bila kunci wajib tidak valid. */
+function cipher(type,t,key,dec){
+  if(type==='rot13')return letters(t,true,function(p){return m(p+13)});
+  if(type==='atbash')return letters(t,true,function(p){return 25-p});
+  if(type==='caesar'){var k=parseInt(key,10);if(isNaN(k))return null;return letters(t,true,function(p){return m(dec?p-k:p+k)})}
+  if(type==='vigenere'){
+    var kw=String(key||'').replace(/[^a-z]/gi,'').toUpperCase();if(!kw)return null;var ki=0;
+    return t.replace(/[a-z]/gi,function(ch){var lo=ch>='a',p=ch.toUpperCase().charCodeAt(0)-65,k=kw.charCodeAt(ki++%kw.length)-65,r=String.fromCharCode(m(dec?p-k:p+k)+65);return lo?r.toLowerCase():r});
+  }
+  return t;
+}
+window.K={nav:nav,mount:mount,letters:letters,steps:steps,m:m,cipher:cipher,WHO:WHO};
 })();
